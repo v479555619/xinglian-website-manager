@@ -1,0 +1,38 @@
+# 星涟网络科技管理系统 - Serverless 配置(阿里云函数计算)
+
+ROSTemplateFormatVersion: '2015-09-01'
+Transform: 'Aliyun::Serverless-2018-04-03'
+
+Resources:
+  xinglian-service:
+    Type: 'Aliyun::Serverless::Service'
+    Properties:
+      Description: '星涟网络科技管理系统'
+      Policies:
+        - AliyunOSSFullAccess  # 如需访问 OSS
+    
+  xinglian-web:
+    Type: 'Aliyun::Serverless::Function'
+    Properties:
+      Handler: app.app
+      Runtime: python3.9
+      CodeUri: './'
+      MemorySize: 512
+      Timeout: 60
+      EnvironmentVariables:
+        DATABASE_URL: sqlite:///tmp/data.db  # 函数计算使用临时存储
+        FLASK_SECRET_KEY: xinglian_tech_2024_secure_key_lxy_0327
+      Events:
+        http-trigger:
+          Type: HTTP
+          Properties:
+            AuthType: ANONYMOUS
+            Methods: ['GET', 'POST', 'PUT', 'DELETE']
+    
+  # 定时触发器 - 网站检测任务
+  check-schedule:
+    Type: 'Aliyun::Serverless::Trigger'
+    Properties:
+      TriggerConfig:
+        cronExpression: '0 0 9 * * *'  # 每天上午9点执行
+      TriggerType: timer

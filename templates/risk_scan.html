@@ -1,0 +1,769 @@
+{% extends 'base.html' %}
+{% block title %}网站风险检测 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header" style="margin-bottom: 24px;">
+    <h1 class="page-title">
+        <i class="fas fa-shield-halved"></i>
+        网站风险检测
+    </h1>
+    <p class="page-subtitle">输入网址，全面检测网站安全风险，综合360/腾讯/微信/QQ/Google等多平台评价</p>
+</div>
+
+<!-- 检测输入区 -->
+<div class="risk-scan-input-card">
+    <div class="scan-input-row">
+        <div class="scan-input-wrap">
+            <i class="fas fa-link scan-input-icon"></i>
+            <input type="text" id="riskScanUrl" class="scan-url-input" placeholder="输入网址，如 example.com 或 https://example.com"
+                   autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
+        </div>
+        <select id="riskScanCustomer" class="scan-customer-select">
+            <option value="">直接输入网址</option>
+            {% for c in customers %}
+            <option value="{{ c.id }}" data-url="{{ c.website_url }}">{{ c.name }} - {{ c.website_url }}</option>
+            {% endfor %}
+        </select>
+        <button class="scan-btn" id="startRiskScan" onclick="startRiskScan()">
+            <i class="fas fa-radar"></i> 开始检测
+        </button>
+    </div>
+</div>
+
+<!-- 检测结果区 -->
+<div id="riskScanResults" style="display:none;">
+    <!-- 风险评分总览 -->
+    <div class="risk-score-overview" id="riskScoreOverview">
+        <div class="risk-score-gauge">
+            <div class="risk-gauge-circle" id="riskGaugeCircle">
+                <span class="risk-gauge-score" id="riskGaugeScore">0</span>
+                <span class="risk-gauge-label">风险评分</span>
+            </div>
+        </div>
+        <div class="risk-score-info">
+            <div class="risk-level-badge" id="riskLevelBadge">
+                <span class="risk-level-text"></span>
+            </div>
+            <p class="risk-summary" id="riskSummary"></p>
+            <div class="risk-meta">
+                <span><i class="fas fa-globe"></i> <span id="riskScanDomain"></span></span>
+                <span><i class="far fa-clock"></i> <span id="riskScanTime"></span></span>
+                <span><i class="fas fa-link"></i> <span id="riskScanUrlDisplay"></span></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 各维度检测结果 -->
+    <div class="risk-detail-grid">
+        <!-- SSL/HTTPS -->
+        <div class="risk-detail-card" id="sslCard">
+            <div class="risk-card-header">
+                <i class="fas fa-lock risk-card-icon"></i>
+                <span>SSL/HTTPS 安全</span>
+            </div>
+            <div class="risk-card-body" id="sslCardBody"></div>
+        </div>
+
+        <!-- 安全响应头 -->
+        <div class="risk-detail-card" id="headersCard">
+            <div class="risk-card-header">
+                <i class="fas fa-shield-virus risk-card-icon"></i>
+                <span>安全响应头</span>
+            </div>
+            <div class="risk-card-body" id="headersCardBody"></div>
+        </div>
+
+        <!-- 内容安全 -->
+        <div class="risk-detail-card" id="contentCard">
+            <div class="risk-card-header">
+                <i class="fas fa-file-shield risk-card-icon"></i>
+                <span>内容安全分析</span>
+            </div>
+            <div class="risk-card-body" id="contentCardBody"></div>
+        </div>
+
+        <!-- 域名信誉 -->
+        <div class="risk-detail-card" id="domainCard">
+            <div class="risk-card-header">
+                <i class="fas fa-fingerprint risk-card-icon"></i>
+                <span>域名信誉</span>
+            </div>
+            <div class="risk-card-body" id="domainCardBody"></div>
+        </div>
+
+        <!-- 外部平台评价 -->
+        <div class="risk-detail-card risk-detail-wide" id="externalCard">
+            <div class="risk-card-header">
+                <i class="fas fa-comments risk-card-icon"></i>
+                <span>多平台安全评价</span>
+            </div>
+            <div class="risk-card-body" id="externalCardBody"></div>
+        </div>
+
+        <!-- 重定向分析 -->
+        <div class="risk-detail-card" id="redirectCard">
+            <div class="risk-card-header">
+                <i class="fas fa-route risk-card-icon"></i>
+                <span>重定向分析</span>
+            </div>
+            <div class="risk-card-body" id="redirectCardBody"></div>
+        </div>
+
+        <!-- 内容分类 -->
+        <div class="risk-detail-card" id="categoryCard">
+            <div class="risk-card-header">
+                <i class="fas fa-tags risk-card-icon"></i>
+                <span>内容分类</span>
+            </div>
+            <div class="risk-card-body" id="categoryCardBody"></div>
+        </div>
+
+        <!-- 备案号检测 -->
+        <div class="risk-detail-card" id="icpCard">
+            <div class="risk-card-header">
+                <i class="fas fa-file-certificate risk-card-icon"></i>
+                <span>备案号检测</span>
+            </div>
+            <div class="risk-card-body" id="icpCardBody"></div>
+        </div>
+
+        <!-- 服务器IP位置 -->
+        <div class="risk-detail-card risk-detail-wide" id="serverIpCard">
+            <div class="risk-card-header">
+                <i class="fas fa-server risk-card-icon"></i>
+                <span>服务器IP位置</span>
+            </div>
+            <div class="risk-card-body" id="serverIpCardBody"></div>
+        </div>
+
+        <!-- 安全建议 -->
+        <div class="risk-detail-card risk-detail-wide" id="recommendCard">
+            <div class="risk-card-header">
+                <i class="fas fa-lightbulb risk-card-icon"></i>
+                <span>安全建议</span>
+            </div>
+            <div class="risk-card-body" id="recommendCardBody"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 加载状态 -->
+<div id="riskScanLoading" style="display:none;" class="risk-scan-loading">
+    <div class="risk-scan-spinner">
+        <i class="fas fa-radar fa-spin"></i>
+    </div>
+    <p>正在全面检测网站风险，这可能需要10-30秒...</p>
+    <div class="risk-scan-progress">
+        <div class="risk-scan-progress-bar"></div>
+    </div>
+</div>
+
+<!-- 历史记录 -->
+<div class="risk-history-section">
+    <div class="risk-history-header">
+        <h2><i class="fas fa-history"></i> 检测历史</h2>
+        <button class="risk-clear-btn" onclick="clearRiskScans()">
+            <i class="fas fa-trash"></i> 清空记录
+        </button>
+    </div>
+    <div id="riskHistoryList" class="risk-history-list">
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 风险检测
+const RISK_LEVELS = {
+    safe:     { text: '安全',   color: '#10b981', bg: 'rgba(16,185,129,0.12)', icon: 'fa-circle-check' },
+    low:      { text: '低风险', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)', icon: 'fa-circle-info' },
+    medium:   { text: '中风险', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: 'fa-triangle-exclamation' },
+    high:     { text: '高风险', color: '#f97316', bg: 'rgba(249,115,22,0.12)', icon: 'fa-triangle-exclamation' },
+    danger:   { text: '危险',   color: '#ef4444', bg: 'rgba(239,68,68,0.12)', icon: 'fa-circle-xmark' },
+};
+
+// 客户选择联动
+document.getElementById('riskScanCustomer').addEventListener('change', function() {
+    const url = this.selectedOptions[0].dataset.url;
+    if (url) {
+        document.getElementById('riskScanUrl').value = url;
+    }
+});
+
+// 回车触发检测
+document.getElementById('riskScanUrl').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') startRiskScan();
+});
+
+function startRiskScan() {
+    const url = document.getElementById('riskScanUrl').value.trim();
+    if (!url) {
+        showToast('请输入网址', 'warning');
+        return;
+    }
+
+    document.getElementById('riskScanLoading').style.display = 'block';
+    document.getElementById('riskScanResults').style.display = 'none';
+    document.getElementById('startRiskScan').disabled = true;
+
+    fetch('/api/risk-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url })
+    })
+    .then(r => r.json())
+    .then(data => {
+        document.getElementById('riskScanLoading').style.display = 'none';
+        document.getElementById('startRiskScan').disabled = false;
+
+        if (data.success) {
+            renderRiskResults(data);
+            loadRiskHistory();
+        } else {
+            showToast(data.message || '检测失败', 'error');
+        }
+    })
+    .catch(err => {
+        document.getElementById('riskScanLoading').style.display = 'none';
+        document.getElementById('startRiskScan').disabled = false;
+        showToast('网络请求失败: ' + err.message, 'error');
+    });
+}
+
+function renderRiskResults(data) {
+    document.getElementById('riskScanResults').style.display = 'block';
+
+    // 风险评分仪表
+    const level = RISK_LEVELS[data.risk_level] || RISK_LEVELS.medium;
+    const score = data.risk_score || 0;
+
+    document.getElementById('riskGaugeScore').textContent = score;
+    document.getElementById('riskGaugeScore').style.color = level.color;
+    document.getElementById('riskGaugeCircle').style.borderColor = level.color;
+    document.getElementById('riskGaugeCircle').style.boxShadow = `0 0 30px ${level.bg}`;
+
+    const badge = document.getElementById('riskLevelBadge');
+    badge.innerHTML = `<i class="fas ${level.icon}"></i> <span class="risk-level-text">${data.risk_text}</span>`;
+    badge.style.background = level.bg;
+    badge.style.color = level.color;
+    badge.style.borderColor = level.color;
+
+    document.getElementById('riskSummary').textContent = data.risk_summary || '';
+    document.getElementById('riskScanDomain').textContent = data.domain || '';
+    document.getElementById('riskScanTime').textContent = data.scan_time || '';
+    document.getElementById('riskScanUrlDisplay').textContent = data.url || '';
+
+    // SSL
+    renderSslInfo(data.ssl_info || {});
+    // 安全头
+    renderSecurityHeaders(data.security_headers || []);
+    // 内容分析
+    renderContentAnalysis(data.content_analysis || {});
+    // 域名信誉
+    renderDomainReputation(data.domain_reputation || {});
+    // 外部平台
+    renderExternalChecks(data.external_checks || []);
+    // 重定向
+    renderRedirectInfo(data.redirect_info || {});
+    // 内容分类
+    renderContentCategory(data.content_category || {});
+    // 备案号
+    renderIcpInfo(data.icp_info || {});
+    // 服务器IP
+    renderServerIpInfo(data.server_ip_info || {});
+    // 建议
+    renderRecommendations(data.recommendations || []);
+
+    // 滚动到结果
+    document.getElementById('riskScanResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderSslInfo(ssl) {
+    const body = document.getElementById('sslCardBody');
+    if (!ssl.has_ssl) {
+        body.innerHTML = `
+            <div class="risk-check-item risk-check-danger">
+                <i class="fas fa-lock-open"></i>
+                <div>
+                    <strong>未启用HTTPS</strong>
+                    <p>${ssl.message || '网站未配置SSL证书'}</p>
+                </div>
+            </div>`;
+        return;
+    }
+
+    const valid = ssl.valid;
+    const daysLeft = ssl.days_remaining || 0;
+    let statusClass = valid ? 'risk-check-safe' : 'risk-check-danger';
+    let statusIcon = valid ? 'fa-lock' : 'fa-lock-open';
+    let statusText = valid ? 'SSL证书有效' : 'SSL证书无效';
+
+    body.innerHTML = `
+        <div class="risk-check-item ${statusClass}">
+            <i class="fas ${statusIcon}"></i>
+            <div>
+                <strong>${statusText}</strong>
+                <p>${ssl.message || ''}</p>
+            </div>
+        </div>
+        ${ssl.issuer ? `<div class="risk-info-row"><span>颁发机构</span><span>${ssl.issuer}</span></div>` : ''}
+        ${ssl.not_before ? `<div class="risk-info-row"><span>生效时间</span><span>${ssl.not_before}</span></div>` : ''}
+        ${ssl.not_after ? `<div class="risk-info-row"><span>过期时间</span><span>${ssl.not_after}</span></div>` : ''}
+        ${daysLeft !== undefined ? `<div class="risk-info-row"><span>剩余天数</span><span style="color:${daysLeft < 7 ? '#ef4444' : daysLeft < 30 ? '#f59e0b' : '#10b981'}">${daysLeft} 天</span></div>` : ''}
+    `;
+}
+
+function renderSecurityHeaders(headers) {
+    const body = document.getElementById('headersCardBody');
+    if (!headers || headers.length === 0) {
+        body.innerHTML = '<p class="risk-no-data">未检测到响应头信息</p>';
+        return;
+    }
+
+    let html = '';
+    headers.forEach(h => {
+        const cls = h.present ? 'risk-check-safe' : (h.severity === 'medium' ? 'risk-check-warning' : h.severity === 'low' ? 'risk-check-info' : 'risk-check-neutral');
+        const icon = h.present ? 'fa-check' : (h.severity === 'medium' ? 'fa-exclamation' : 'fa-minus');
+        html += `
+            <div class="risk-check-item ${cls}">
+                <i class="fas ${icon}"></i>
+                <div>
+                    <strong>${h.name}</strong>
+                    ${h.present ? `<code class="risk-header-value">${h.value}</code>` : `<p>${h.desc}</p>`}
+                </div>
+            </div>`;
+    });
+    body.innerHTML = html;
+}
+
+function renderContentAnalysis(content) {
+    const body = document.getElementById('contentCardBody');
+    const findings = content.findings || [];
+    const stats = content.stats || {};
+
+    let html = '<div class="risk-stats-row">';
+    html += `<div class="risk-stat-item"><span class="risk-stat-num">${stats.script_count || 0}</span><span class="risk-stat-label">脚本</span></div>`;
+    html += `<div class="risk-stat-item"><span class="risk-stat-num">${stats.iframe_count || 0}</span><span class="risk-stat-label">iframe</span></div>`;
+    html += `<div class="risk-stat-item"><span class="risk-stat-num">${stats.form_count || 0}</span><span class="risk-stat-label">表单</span></div>`;
+    html += `<div class="risk-stat-item"><span class="risk-stat-num">${stats.external_scripts || 0}</span><span class="risk-stat-label">外部脚本</span></div>`;
+    html += `<div class="risk-stat-item"><span class="risk-stat-num">${stats.mixed_content_count || 0}</span><span class="risk-stat-label">混合内容</span></div>`;
+    html += '</div>';
+
+    if (findings.length === 0) {
+        html += '<div class="risk-check-item risk-check-safe"><i class="fas fa-check"></i><div><strong>未发现可疑内容</strong><p>页面内容安全检测通过</p></div></div>';
+    } else {
+        findings.forEach(f => {
+            const cls = f.severity === 'high' ? 'risk-check-danger' : f.severity === 'medium' ? 'risk-check-warning' : 'risk-check-info';
+            const icon = f.severity === 'high' ? 'fa-skull-crossbones' : f.severity === 'medium' ? 'fa-triangle-exclamation' : 'fa-info';
+            const catLabel = {suspicious_code:'可疑代码', phishing:'钓鱼欺诈', crypto_mining:'挖矿脚本', insecure_form:'不安全表单', mixed_content:'混合内容'}[f.category] || f.category;
+            html += `
+                <div class="risk-check-item ${cls}">
+                    <i class="fas ${icon}"></i>
+                    <div>
+                        <strong>${f.name} <span class="risk-cat-tag">${catLabel}</span> ${f.count > 1 ? `<span class="risk-count-badge">x${f.count}</span>` : ''}</strong>
+                        <p>${f.description}</p>
+                    </div>
+                </div>`;
+        });
+    }
+
+    body.innerHTML = html;
+}
+
+function renderDomainReputation(domain) {
+    const body = document.getElementById('domainCardBody');
+    const issues = domain.issues || [];
+    const whois = domain.whois_info || {};
+
+    let html = '';
+
+    // WHOIS信息
+    if (whois.registrar) html += `<div class="risk-info-row"><span>注册商</span><span>${whois.registrar}</span></div>`;
+    if (whois.creation_date) html += `<div class="risk-info-row"><span>注册时间</span><span>${whois.creation_date}</span></div>`;
+    if (whois.domain_age_years !== null && whois.domain_age_years !== undefined) {
+        const ageColor = whois.domain_age_days < 30 ? '#ef4444' : whois.domain_age_days < 90 ? '#f59e0b' : '#10b981';
+        html += `<div class="risk-info-row"><span>域名年龄</span><span style="color:${ageColor}">${whois.domain_age_years} 年 (${whois.domain_age_days}天)</span></div>`;
+    }
+    if (whois.expiration_date) html += `<div class="risk-info-row"><span>到期时间</span><span>${whois.expiration_date}</span></div>`;
+    if (whois.days_until_expiry !== null && whois.days_until_expiry !== undefined) {
+        const expColor = whois.days_until_expiry < 0 ? '#ef4444' : whois.days_until_expiry < 30 ? '#f59e0b' : '#10b981';
+        html += `<div class="risk-info-row"><span>距到期</span><span style="color:${expColor}">${whois.days_until_expiry} 天</span></div>`;
+    }
+
+    if (issues.length === 0 && Object.keys(whois).length > 0) {
+        html += '<div class="risk-check-item risk-check-safe"><i class="fas fa-check"></i><div><strong>域名信誉良好</strong><p>未发现域名信誉问题</p></div></div>';
+    } else if (issues.length === 0) {
+        html += '<div class="risk-check-item risk-check-neutral"><i class="fas fa-question"></i><div><strong>WHOIS信息不足</strong><p>无法获取完整的域名注册信息</p></div></div>';
+    } else {
+        issues.forEach(issue => {
+            const cls = issue.severity === 'high' ? 'risk-check-danger' : issue.severity === 'medium' ? 'risk-check-warning' : 'risk-check-info';
+            const icon = issue.severity === 'high' ? 'fa-triangle-exclamation' : issue.severity === 'medium' ? 'fa-exclamation' : 'fa-info';
+            html += `<div class="risk-check-item ${cls}"><i class="fas ${icon}"></i><div><strong>${issue.name}</strong><p>${issue.description}</p></div></div>`;
+        });
+    }
+
+    body.innerHTML = html;
+}
+
+function renderExternalChecks(checks) {
+    const body = document.getElementById('externalCardBody');
+    if (!checks || checks.length === 0) {
+        body.innerHTML = '<p class="risk-no-data">未执行外部平台检测</p>';
+        return;
+    }
+
+    let html = '<div class="external-checks-grid">';
+    checks.forEach(check => {
+        let statusClass = '', statusIcon = '', statusText = '';
+        switch (check.status) {
+            case 'safe':
+                statusClass = 'ext-check-safe'; statusIcon = 'fa-circle-check'; statusText = '安全'; break;
+            case 'dangerous':
+                statusClass = 'ext-check-danger'; statusIcon = 'fa-circle-xmark'; statusText = '危险'; break;
+            case 'suspicious':
+                statusClass = 'ext-check-warning'; statusIcon = 'fa-triangle-exclamation'; statusText = '可疑'; break;
+            case 'unknown':
+            case 'unconfigured':
+            case 'error':
+                statusClass = 'ext-check-neutral'; statusIcon = 'fa-circle-minus'; statusText = '未知'; break;
+        }
+
+        html += `
+            <div class="external-check-card ${statusClass}">
+                <div class="ext-check-header">
+                    <i class="fas ${check.icon} ext-check-platform-icon"></i>
+                    <span class="ext-check-platform">${check.platform}</span>
+                </div>
+                <div class="ext-check-status">
+                    <i class="fas ${statusIcon}"></i>
+                    <span>${statusText}</span>
+                </div>
+                <div class="ext-check-message">${check.message}</div>
+                ${check.detail ? `<div class="ext-check-detail">${check.detail}</div>` : ''}
+            </div>`;
+    });
+    html += '</div>';
+
+    body.innerHTML = html;
+}
+
+function renderRedirectInfo(redirect) {
+    const body = document.getElementById('redirectCardBody');
+    if (redirect.error) {
+        body.innerHTML = `<div class="risk-check-item risk-check-danger"><i class="fas fa-times"></i><div><strong>访问失败</strong><p>${redirect.error}</p></div></div>`;
+        return;
+    }
+
+    let html = '';
+    const isRedirected = redirect.is_redirected;
+    const crossDomain = redirect.cross_domain;
+
+    if (!isRedirected) {
+        html += `<div class="risk-check-item risk-check-safe"><i class="fas fa-check"></i><div><strong>无重定向</strong><p>网站直接访问，未发生重定向</p></div></div>`;
+    } else {
+        const cls = crossDomain ? 'risk-check-warning' : 'risk-check-info';
+        const icon = crossDomain ? 'fa-triangle-exclamation' : 'fa-info';
+        html += `<div class="risk-check-item ${cls}"><i class="fas ${icon}"></i><div><strong>发生${redirect.redirect_count}次重定向${crossDomain ? '(跨域)' : ''}</strong></div></div>`;
+
+        if (redirect.redirect_chain && redirect.redirect_chain.length > 0) {
+            html += '<div class="redirect-chain">';
+            redirect.redirect_chain.forEach((r, i) => {
+                html += `<div class="redirect-chain-item"><span class="redirect-status">${r.status}</span> <span class="redirect-url">${r.url}</span></div>`;
+            });
+            html += `<div class="redirect-chain-item redirect-final"><span class="redirect-status">最终</span> <span class="redirect-url">${redirect.final_url}</span></div>`;
+            html += '</div>';
+        }
+    }
+
+    if (redirect.status_code) {
+        const codeColor = redirect.status_code < 400 ? '#10b981' : '#ef4444';
+        html += `<div class="risk-info-row"><span>HTTP状态码</span><span style="color:${codeColor}">${redirect.status_code}</span></div>`;
+    }
+
+    body.innerHTML = html;
+}
+
+function renderContentCategory(cat) {
+    const body = document.getElementById('categoryCardBody');
+    if (!cat || cat.error) {
+        body.innerHTML = `<div class="risk-check-item risk-check-neutral"><i class="fas fa-question"></i><div><strong>分类失败</strong><p>${cat?.error || '未能分析网站内容分类'}</p></div></div>`;
+        return;
+    }
+
+    const icon = cat.primary_icon || 'fa-globe';
+    const confColors = { high: '#10b981', medium: '#f59e0b', low: '#94a3b8' };
+    const confColor = confColors[cat.confidence] || '#94a3b8';
+
+    let html = '';
+
+    // 主分类
+    html += `<div class="risk-check-item risk-check-safe">
+        <i class="fas ${icon}"></i>
+        <div>
+            <strong>${cat.primary_category || '未知'} <span style="font-size:12px;color:${confColor};margin-left:8px;">[${cat.confidence_text || ''}]</span></strong>
+            ${cat.title ? `<p>标题: ${cat.title}</p>` : ''}
+            ${cat.description ? `<p style="font-size:12px;color:var(--text-muted);">${cat.description.substring(0, 150)}</p>` : ''}
+        </div>
+    </div>`;
+
+    // 其他可能分类
+    if (cat.all_categories && cat.all_categories.length > 1) {
+        html += '<div class="risk-info-row"><span>其他可能分类</span><span>';
+        cat.all_categories.slice(1).forEach((c, i) => {
+            html += `<span style="display:inline-block;margin:2px 4px;padding:2px 8px;background:rgba(255,255,255,0.05);border-radius:4px;font-size:12px;"><i class="fas ${c.icon || 'fa-tag'}"></i> ${c.name} (${c.score})</span>`;
+        });
+        html += '</span></div>';
+    }
+
+    // 分类依据
+    if (cat.evidence && cat.evidence.length > 0) {
+        html += '<div class="risk-info-row"><span>分类依据</span><span style="font-size:12px;color:var(--text-muted);">';
+        html += cat.evidence.map(e => `<code style="font-size:11px;">${e}</code>`).join(', ');
+        html += '</span></div>';
+    }
+
+    body.innerHTML = html;
+}
+
+function renderIcpInfo(icp) {
+    const body = document.getElementById('icpCardBody');
+    if (!icp || icp.has_icp === 'error') {
+        body.innerHTML = `<div class="risk-check-item risk-check-neutral"><i class="fas fa-question"></i><div><strong>检测失败</strong><p>${icp?.summary || '未能执行ICP检测'}</p></div></div>`;
+        return;
+    }
+
+    if (icp.has_icp === 'no') {
+        body.innerHTML = `<div class="risk-check-item risk-check-warning">
+            <i class="fas fa-triangle-exclamation"></i>
+            <div>
+                <strong>未检测到ICP备案号</strong>
+                <p>${icp.detail || '网站页面中未找到有效的ICP备案信息'}</p>
+            </div>
+        </div>
+        <div class="risk-info-row"><span>风险提示</span><span style="color:#f59e0b;">根据中国法律，境内网站必须完成ICP备案</span></div>`;
+        return;
+    }
+
+    if (icp.has_icp === 'partial') {
+        body.innerHTML = `<div class="risk-check-item risk-check-info">
+            <i class="fas fa-info-circle"></i>
+            <div>
+                <strong>部分匹配</strong>
+                <p>${icp.summary}</p>
+                <p style="font-size:12px;">${icp.detail || ''}</p>
+            </div>
+        </div>`;
+        return;
+    }
+
+    let html = '';
+    const numbers = icp.icp_numbers || [];
+
+    if (numbers.length > 0) {
+        html += `<div class="risk-check-item risk-check-safe">
+            <i class="fas fa-check-circle"></i>
+            <div>
+                <strong>已备案</strong>
+                <p>检测到 ${numbers.length} 个备案信息</p>
+            </div>
+        </div>`;
+
+        numbers.forEach(n => {
+            html += `<div class="risk-info-row" style="border-bottom:1px solid rgba(255,255,255,0.04);padding-bottom:8px;margin-bottom:4px;">
+                <span><i class="fas fa-certificate" style="color:#10b981;margin-right:6px;"></i>${n.type || '备案'}</span>
+                <span style="font-family:monospace;color:var(--text-primary);">${n.number}</span>
+            </div>`;
+            if (n.province_full) {
+                html += `<div class="risk-info-row"><span>所在地</span><span>${n.province_full}</span></div>`;
+            }
+        });
+    }
+
+    if (icp.provinces && icp.provinces.length > 0) {
+        html += `<div class="risk-info-row"><span>备案省份</span><span>${icp.provinces.join(', ')}</span></div>`;
+    }
+
+    body.innerHTML = html;
+}
+
+function renderServerIpInfo(ipInfo) {
+    const body = document.getElementById('serverIpCardBody');
+    if (!ipInfo || ipInfo.error) {
+        body.innerHTML = `<div class="risk-check-item risk-check-neutral"><i class="fas fa-question"></i><div><strong>查询失败</strong><p>${ipInfo?.error || '未能获取服务器IP信息'}</p></div></div>`;
+        return;
+    }
+
+    let html = '';
+
+    const ips = ipInfo.ips || [];
+    const location = ipInfo.location || {};
+    const isCDN = ipInfo.is_cdn;
+
+    // IP列表
+    if (ips.length > 0) {
+        html += `<div class="risk-check-item ${isCDN ? 'risk-check-info' : 'risk-check-safe'}">
+            <i class="fas ${isCDN ? 'fa-network-wired' : 'fa-server'}"></i>
+            <div>
+                <strong>${isCDN ? '检测到多个IP（可能使用CDN）' : '服务器IP'}</strong>
+                <p style="font-family:monospace;">${ips.join(' / ')}</p>
+                ${ipInfo.cdn_note ? `<p style="font-size:12px;color:var(--color-blue);">${ipInfo.cdn_note}</p>` : ''}
+            </div>
+        </div>`;
+    } else {
+        html += `<div class="risk-check-item risk-check-neutral"><i class="fas fa-question"></i><div><strong>DNS解析失败</strong><p>无法解析域名获取IP地址</p></div></div>`;
+    }
+
+    // 地理位置
+    if (location.country) {
+        if (location.is_local) {
+            html += `<div class="risk-info-row"><span>位置</span><span style="color:#3b82f6;">内网/本地地址</span></div>`;
+        } else if (location.error) {
+            html += `<div class="risk-info-row"><span>位置查询</span><span style="color:#94a3b8;">${location.error}</span></div>`;
+        } else {
+            const locParts = [];
+            if (location.country) locParts.push(location.country);
+            if (location.region) locParts.push(location.region);
+            if (location.city) locParts.push(location.city);
+            html += `<div class="risk-info-row"><span>地理位置</span><span><i class="fas fa-map-marker-alt" style="color:#f59e0b;margin-right:4px;"></i>${locParts.join(' ')}</span></div>`;
+
+            if (location.isp) {
+                html += `<div class="risk-info-row"><span>运营商/ISP</span><span>${location.isp}</span></div>`;
+            }
+
+            if (location.org && location.org !== location.isp) {
+                html += `<div class="risk-info-row"><span>组织</span><span>${location.org}</span></div>`;
+            }
+
+            if (location.as_info) {
+                html += `<div class="risk-info-row"><span>AS号</span><span style="font-size:12px;">${location.as_info}</span></div>`;
+            }
+
+            if (location.lat && location.lon) {
+                html += `<div class="risk-info-row"><span>经纬度</span><span style="font-size:12px;">${parseFloat(location.lat).toFixed(4)}, ${parseFloat(location.lon).toFixed(4)}</span></div>`;
+            }
+        }
+    }
+
+    if (ipInfo.domain) {
+        html += `<div class="risk-info-row"><span>检测域名</span><span>${ipInfo.domain}</span></div>`;
+    }
+
+    body.innerHTML = html;
+}
+
+function renderRecommendations(recs) {
+    const body = document.getElementById('recommendCardBody');
+    if (!recs || recs.length === 0) {
+        body.innerHTML = '<div class="risk-check-item risk-check-safe"><i class="fas fa-check"></i><div><strong>暂无安全建议</strong></div></div>';
+        return;
+    }
+
+    let html = '<div class="recommendations-list">';
+    recs.forEach((rec, i) => {
+        let cls = 'rec-item';
+        if (rec.includes('[危险]') || rec.includes('[高危]')) cls += ' rec-danger';
+        else if (rec.includes('[可疑]') || rec.includes('[MEDIUM]') || rec.includes('[HIGH]')) cls += ' rec-warning';
+        else cls += ' rec-info';
+
+        const cleanRec = rec.replace(/\[(?:危险|高危|MEDIUM|HIGH|可疑|LOW)\]\s*/g, '');
+        const icon = cls.includes('rec-danger') ? 'fa-skull-crossbones' : cls.includes('rec-warning') ? 'fa-triangle-exclamation' : 'fa-lightbulb';
+
+        html += `<div class="${cls}"><i class="fas ${icon}"></i><span>${cleanRec}</span></div>`;
+    });
+    html += '</div>';
+
+    body.innerHTML = html;
+}
+
+// 历史记录
+function loadRiskHistory() {
+    fetch('/api/risk-scans?per_page=20')
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            renderRiskHistory(data.scans);
+        }
+    })
+    .catch(() => {});
+}
+
+function renderRiskHistory(scans) {
+    const container = document.getElementById('riskHistoryList');
+    if (!scans || scans.length === 0) {
+        container.innerHTML = '<p class="risk-no-data" style="text-align:center;padding:32px;">暂无检测记录</p>';
+        return;
+    }
+
+    let html = '';
+    scans.forEach(s => {
+        const level = RISK_LEVELS[s.risk_level] || RISK_LEVELS.medium;
+        const findings = [];
+        try {
+            const ca = JSON.parse(s.content_analysis || '{}');
+            if (ca.findings) findings.push(...ca.findings);
+        } catch(e) {}
+
+        const findingTags = findings.slice(0, 3).map(f => {
+            const color = f.severity === 'high' ? '#ef4444' : f.severity === 'medium' ? '#f59e0b' : '#3b82f6';
+            return `<span class="risk-finding-tag" style="border-color:${color};color:${color}">${f.name}</span>`;
+        }).join('');
+
+        const extChecks = [];
+        try {
+            extChecks.push(...JSON.parse(s.external_checks || '[]'));
+        } catch(e) {}
+        const dangerousCount = extChecks.filter(c => c.status === 'dangerous').length;
+        const safeCount = extChecks.filter(c => c.status === 'safe').length;
+
+        html += `
+            <div class="risk-history-item">
+                <div class="risk-history-score" style="border-color:${level.color};color:${level.color}">
+                    <span>${s.risk_score}</span>
+                    <small>${level.text}</small>
+                </div>
+                <div class="risk-history-info">
+                    <div class="risk-history-url">${s.url}</div>
+                    <div class="risk-history-meta">
+                        <span><i class="fas fa-globe"></i> ${s.domain}</span>
+                        <span><i class="far fa-clock"></i> ${s.created_at}</span>
+                        ${dangerousCount > 0 ? `<span class="risk-history-danger"><i class="fas fa-triangle-exclamation"></i> ${dangerousCount}个平台标记危险</span>` : ''}
+                        ${safeCount > 0 && dangerousCount === 0 ? `<span class="risk-history-safe"><i class="fas fa-check"></i> ${safeCount}个平台检测安全</span>` : ''}
+                    </div>
+                    ${findingTags ? `<div class="risk-history-findings">${findingTags}</div>` : ''}
+                </div>
+                <button class="risk-history-delete" onclick="deleteRiskScan(${s.id})" title="删除">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>`;
+    });
+    container.innerHTML = html;
+}
+
+function deleteRiskScan(id) {
+    fetch(`/api/risk-scans/${id}`, { method: 'DELETE' })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast('记录已删除', 'success');
+            loadRiskHistory();
+        }
+    });
+}
+
+function clearRiskScans() {
+    if (!confirm('确定清空所有检测记录吗？此操作不可恢复。')) return;
+    fetch('/api/risk-scans/clear', { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showToast('所有记录已清空', 'success');
+            loadRiskHistory();
+        }
+    });
+}
+
+// 初始化加载历史
+loadRiskHistory();
+</script>
+{% endblock %}

@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+
+# 数据库
+*.db
+data.db
+
+# 日志
+*.log
+service_guard.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 部署配置(包含敏感信息)
+.env
+
+# Docker
+docker-compose.override.yml

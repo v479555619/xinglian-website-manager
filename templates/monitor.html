@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}监控中心 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">监控中心</h1>
+        <p class="page-subtitle">网站检测记录与异常追踪</p>
+    </div>
+    <button class="btn btn-primary" onclick="checkAllWebsites()">
+        <i class="fas fa-satellite-dish"></i>
+        <span>一键检测全部</span>
+    </button>
+</div>
+
+<!-- 过滤栏 -->
+<div class="filter-bar">
+    <div class="filter-tabs">
+        <button class="filter-tab active" data-filter="all" onclick="filterResults('all')">
+            全部
+        </button>
+        <button class="filter-tab" data-filter="error" onclick="filterResults('error')">
+            <i class="fas fa-circle-xmark"></i> 异常
+        </button>
+        <button class="filter-tab" data-filter="warning" onclick="filterResults('warning')">
+            <i class="fas fa-circle-exclamation"></i> 警告
+        </button>
+        <button class="filter-tab" data-filter="ok" onclick="filterResults('ok')">
+            <i class="fas fa-circle-check"></i> 正常
+        </button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        {% if results %}
+        <div class="table-wrapper">
+            <table class="data-table" id="resultsTable">
+                <thead>
+                    <tr>
+                        <th>客户名称</th>
+                        <th>网站地址</th>
+                        <th>状态</th>
+                        <th>网站标题</th>
+                        <th>跳转情况</th>
+                        <th>违规词</th>
+                        <th>响应时间</th>
+                        <th>HTTP</th>
+                        <th>检测时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in results %}
+                    <tr data-status="{{ r.status }}">
+                        <td><strong>{{ r.customer_name }}</strong></td>
+                        <td class="url-cell">{{ r.website_url }}</td>
+                        <td>
+                            {% if r.status == 'ok' %}
+                                <span class="badge badge-success"><i class="fas fa-circle-check"></i> 正常</span>
+                            {% elif r.status == 'warning' %}
+                                <span class="badge badge-warning"><i class="fas fa-circle-exclamation"></i> 警告</span>
+                            {% else %}
+                                <span class="badge badge-error"><i class="fas fa-circle-xmark"></i> 异常</span>
+                            {% endif %}
+                        </td>
+                        <td class="title-cell">{{ r.title or '<span class="text-muted">-</span>' | safe }}</td>
+                        <td>
+                            {% if r.has_redirect %}
+                                <span class="badge badge-warning" title="{{ r.redirect_to }}">
+                                    <i class="fas fa-arrow-right-arrow-left"></i> {{ r.redirect_type }}
+                                </span>
+                            {% else %}
+                                <span class="text-muted">无</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set vkw = r.violation_keywords | from_json %}
+                            {% if vkw and vkw | length > 0 %}
+                                <div class="violation-tags">
+                                    {% for kw in vkw %}
+                                    <span class="violation-tag">{{ kw }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">无</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.response_time %}
+                                {{ r.response_time }}s
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.http_status %}
+                                <span class="http-badge {% if r.http_status < 400 %}http-ok{% else %}http-err{% endif %}">
+                                    {{ r.http_status }}
+                                </span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted">{{ r.check_time }}</td>
+                        <td>
+                            <button class="icon-btn edit-btn" onclick="showCheckDetail({{ r.id }})" title="查看详情">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-radar"></i>
+            <p>暂无检测记录</p>
+            <span>点击"一键检测全部"开始检测网站</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

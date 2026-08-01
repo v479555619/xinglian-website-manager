@@ -1,0 +1,589 @@
+{% extends 'base.html' %}
+{% block title %}百度推送 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">
+            <i class="fas fa-paper-plane"></i>
+            URL提取与百度推送
+        </h1>
+        <p class="page-subtitle">提取网站所有URL · 配置百度站长Token · 一键推送收录</p>
+    </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+    <div class="stat-card stat-cyan">
+        <div class="stat-icon"><i class="fas fa-link"></i></div>
+        <div class="stat-info">
+            <div class="stat-value" id="upStatTotal">0</div>
+            <div class="stat-label">已提取URL</div>
+        </div>
+        <i class="fas fa-link stat-bg-icon"></i>
+    </div>
+    <div class="stat-card stat-amber">
+        <div class="stat-icon"><i class="fas fa-clock"></i></div>
+        <div class="stat-info">
+            <div class="stat-value" id="upStatPending">0</div>
+            <div class="stat-label">待推送</div>
+        </div>
+        <i class="fas fa-clock stat-bg-icon"></i>
+    </div>
+    <div class="stat-card stat-blue">
+        <div class="stat-icon"><i class="fas fa-check-double"></i></div>
+        <div class="stat-info">
+            <div class="stat-value" id="upStatPushed">0</div>
+            <div class="stat-label">已推送</div>
+        </div>
+        <i class="fas fa-check-double stat-bg-icon"></i>
+    </div>
+    <div class="stat-card stat-purple">
+        <div class="stat-icon"><i class="fas fa-key"></i></div>
+        <div class="stat-info">
+            <div class="stat-value" id="upStatTokens">0</div>
+            <div class="stat-label">已配置Token</div>
+        </div>
+        <i class="fas fa-key stat-bg-icon"></i>
+    </div>
+</div>
+
+<!-- URL提取区 -->
+<div class="glass-card up-card">
+    <div class="up-card-header">
+        <h2><i class="fas fa-magnifying-glass"></i> URL提取</h2>
+    </div>
+    <div class="up-extract-row">
+        <div class="up-select-wrap">
+            <i class="fas fa-globe up-input-icon"></i>
+            <select id="upCustomerSelect" class="up-select">
+                <option value="">-- 选择客户网站 --</option>
+                {% for c in customers %}
+                <option value="{{ c.id }}" data-url="{{ c.website_url }}" data-name="{{ c.name }}">
+                    {{ c.name }} ({{ c.website_url }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="up-input-wrap">
+            <i class="fas fa-link up-input-icon"></i>
+            <input type="text" id="upUrlInput" class="up-input" placeholder="或直接输入网址，如 example.com" />
+        </div>
+        <select id="upDepthSelect" class="up-depth-select">
+            <option value="1">仅首页</option>
+            <option value="2">2层深度</option>
+            <option value="3">3层深度</option>
+        </select>
+        <button class="btn btn-primary" id="upExtractBtn" onclick="upExtractUrls()">
+            <i class="fas fa-download"></i> 提取URL
+        </button>
+    </div>
+</div>
+
+<!-- 域名总览 + Token管理 -->
+<div class="up-two-col">
+    <!-- 左：域名URL汇总 -->
+    <div class="glass-card up-card">
+        <div class="up-card-header">
+            <h2><i class="fas fa-layer-group"></i> 域名URL汇总</h2>
+            <button class="btn btn-sm btn-ghost" onclick="upRefreshDomains()">
+                <i class="fas fa-rotate"></i> 刷新
+            </button>
+        </div>
+        <div id="upDomainList" class="up-domain-list">
+            <div class="up-empty">暂无数据，请先提取URL</div>
+        </div>
+    </div>
+
+    <!-- 右：百度Token管理 -->
+    <div class="glass-card up-card">
+        <div class="up-card-header">
+            <h2><i class="fas fa-key"></i> 百度推送Token</h2>
+            <button class="btn btn-sm btn-primary" onclick="upShowTokenModal()">
+                <i class="fas fa-plus"></i> 添加Token
+            </button>
+        </div>
+        <div id="upTokenList" class="up-token-list">
+            <div class="up-empty">暂无Token，请点击"添加Token"</div>
+        </div>
+    </div>
+</div>
+
+<!-- URL列表 + 推送操作 -->
+<div class="glass-card up-card" id="upUrlCard" style="display:none;">
+    <div class="up-card-header">
+        <h2>
+            <i class="fas fa-list"></i>
+            URL列表
+            <span class="up-domain-badge" id="upCurrentDomain"></span>
+        </h2>
+        <div class="up-url-actions">
+            <span class="up-url-count" id="upUrlCount"></span>
+            <select id="upPushTypeSelect" class="up-depth-select">
+                <option value="daily">快速收录</option>
+                <option value="normal">普通收录</option>
+            </select>
+            <button class="btn btn-sm btn-ghost" onclick="upClearDomainUrls()">
+                <i class="fas fa-trash"></i> 清空
+            </button>
+            <button class="btn btn-sm btn-primary" id="upPushBtn" onclick="upPushToBaidu()">
+                <i class="fas fa-paper-plane"></i> 推送到百度
+            </button>
+        </div>
+    </div>
+
+    <!-- 推送结果区 -->
+    <div id="upPushResult" class="up-push-result" style="display:none;"></div>
+
+    <!-- URL表格 -->
+    <div class="up-url-table-wrap">
+        <table class="up-url-table">
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="upSelectAll" onchange="upToggleSelectAll(this)" /></th>
+                    <th style="width:50px;">序号</th>
+                    <th>URL地址</th>
+                    <th style="width:100px;">状态</th>
+                    <th style="width:160px;">推送时间</th>
+                    <th style="width:80px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="upUrlTbody"></tbody>
+        </table>
+    </div>
+
+    <!-- 分页 -->
+    <div class="up-pagination" id="upPagination"></div>
+</div>
+
+<!-- 添加Token模态框 -->
+<div class="up-modal-overlay" id="upTokenModal" style="display:none;">
+    <div class="up-modal">
+        <div class="up-modal-header">
+            <h3><i class="fas fa-key"></i> 添加百度推送Token</h3>
+            <button class="up-modal-close" onclick="upCloseTokenModal()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="up-modal-body">
+            <div class="up-form-group">
+                <label>站点域名 <span class="up-required">*</span></label>
+                <input type="text" id="upTokenDomain" class="up-form-input" placeholder="如 www.example.com（需与百度站长一致）" />
+                <p class="up-form-hint">填写在百度搜索资源平台验证的站点域名，含或不含www均可</p>
+            </div>
+            <div class="up-form-group">
+                <label>推送Token <span class="up-required">*</span></label>
+                <input type="text" id="upTokenValue" class="up-form-input" placeholder="如 m1xLP8pKQ9aRLbY8" />
+                <p class="up-form-hint">在百度搜索资源平台 → 普通收录 → API提交中获取</p>
+            </div>
+            <div class="up-form-group">
+                <label>推送类型</label>
+                <select id="upTokenType" class="up-form-input">
+                    <option value="daily">快速收录（每日有额度限制）</option>
+                    <option value="normal">普通收录</option>
+                </select>
+            </div>
+            <div class="up-form-tip">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    <strong>推送格式说明：</strong>
+                    百度推送API地址：<code>http://data.zz.baidu.com/urls?site=站点域名&token=推送Token[&type=daily]</code><br/>
+                    请求方式：POST，Content-Type: text/plain，请求体每行一个URL<br/>
+                    系统会自动按此格式组装请求并推送，无需手动拼接
+                </div>
+            </div>
+        </div>
+        <div class="up-modal-footer">
+            <button class="btn btn-ghost" onclick="upCloseTokenModal()">取消</button>
+            <button class="btn btn-primary" onclick="upSaveToken()"><i class="fas fa-check"></i> 保存</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ==================== 百度推送页面 JS ====================
+
+let UP_CURRENT_DOMAIN = '';
+let UP_CURRENT_PAGE = 1;
+let UP_TOTAL = 0;
+let UP_PER_PAGE = 100;
+
+// ---- 客户选择联动 ----
+document.getElementById('upCustomerSelect').addEventListener('change', function() {
+    const opt = this.selectedOptions[0];
+    if (opt && opt.dataset.url) {
+        document.getElementById('upUrlInput').value = opt.dataset.url;
+    }
+});
+
+// ---- 提取URL ----
+async function upExtractUrls() {
+    const url = document.getElementById('upUrlInput').value.trim();
+    const customerSelect = document.getElementById('upCustomerSelect');
+    const opt = customerSelect.selectedOptions[0];
+    const customerId = opt && opt.value ? parseInt(opt.value) : null;
+    const customerName = opt && opt.dataset.name ? opt.dataset.name : '';
+    const maxDepth = parseInt(document.getElementById('upDepthSelect').value);
+
+    if (!url) {
+        showToast('请输入或选择网站', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('upExtractBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提取中...';
+
+    const res = await apiCall('/api/extract-urls', 'POST', {
+        url, customer_id: customerId, customer_name: customerName, max_depth: maxDepth
+    });
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-download"></i> 提取URL';
+
+    if (res && res.success) {
+        showToast(`提取成功！新增${res.new_count}条，重复${res.dup_count}条，总计${res.total_count}条`, 'success');
+        upLoadStats();
+        upLoadDomains();
+        if (res.domain) {
+            UP_CURRENT_DOMAIN = res.domain;
+            UP_CURRENT_PAGE = 1;
+            upLoadUrls();
+        }
+    } else {
+        showToast(res ? res.message : '提取失败', 'error');
+    }
+}
+
+// ---- 加载统计 ----
+async function upLoadStats() {
+    const res = await apiCall('/api/site-urls');
+    if (!res || !res.success) return;
+
+    const domains = res.domains || [];
+    let total = 0, pending = 0, pushed = 0;
+    domains.forEach(d => {
+        total += d.cnt;
+        pending += d.pending;
+        pushed += d.pushed;
+    });
+    document.getElementById('upStatTotal').textContent = total;
+    document.getElementById('upStatPending').textContent = pending;
+    document.getElementById('upStatPushed').textContent = pushed;
+
+    const tokenRes = await apiCall('/api/baidu-tokens');
+    if (tokenRes && tokenRes.success) {
+        document.getElementById('upStatTokens').textContent = (tokenRes.tokens || []).length;
+    }
+}
+
+// ---- 加载域名汇总 ----
+async function upLoadDomains() {
+    const res = await apiCall('/api/site-urls');
+    if (!res || !res.success) return;
+
+    const container = document.getElementById('upDomainList');
+    const domains = res.domains || [];
+
+    if (domains.length === 0) {
+        container.innerHTML = '<div class="up-empty">暂无数据，请先提取URL</div>';
+        return;
+    }
+
+    container.innerHTML = domains.map(d => `
+        <div class="up-domain-item ${d.site_domain === UP_CURRENT_DOMAIN ? 'active' : ''}" onclick="upSelectDomain('${d.site_domain}')">
+            <div class="up-domain-info">
+                <div class="up-domain-name">${d.site_domain}</div>
+                <div class="up-domain-stats">
+                    <span class="up-tag up-tag-total">${d.cnt}条</span>
+                    <span class="up-tag up-tag-pending">${d.pending}待推</span>
+                    <span class="up-tag up-tag-pushed">${d.pushed}已推</span>
+                    ${d.failed > 0 ? `<span class="up-tag up-tag-failed">${d.failed}失败</span>` : ''}
+                </div>
+            </div>
+            <i class="fas fa-chevron-right up-domain-arrow"></i>
+        </div>
+    `).join('');
+}
+
+// ---- 选择域名 ----
+function upSelectDomain(domain) {
+    UP_CURRENT_DOMAIN = domain;
+    UP_CURRENT_PAGE = 1;
+    upLoadUrls();
+    upLoadDomains();
+}
+
+// ---- 加载URL列表 ----
+async function upLoadUrls() {
+    if (!UP_CURRENT_DOMAIN) return;
+
+    document.getElementById('upUrlCard').style.display = '';
+    document.getElementById('upCurrentDomain').textContent = UP_CURRENT_DOMAIN;
+
+    const res = await apiCall(`/api/site-urls?domain=${encodeURIComponent(UP_CURRENT_DOMAIN)}&page=${UP_CURRENT_PAGE}&per_page=${UP_PER_PAGE}`);
+    if (!res || !res.success) return;
+
+    UP_TOTAL = res.total;
+    const tbody = document.getElementById('upUrlTbody');
+    const urls = res.urls || [];
+
+    if (urls.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="up-empty">该域名暂无URL数据</td></tr>';
+    } else {
+        tbody.innerHTML = urls.map((u, i) => {
+            const idx = (UP_CURRENT_PAGE - 1) * UP_PER_PAGE + i + 1;
+            const statusClass = u.push_status === 'pushed' ? 'up-status-pushed' : (u.push_status === 'failed' ? 'up-status-failed' : 'up-status-pending');
+            const statusText = u.push_status === 'pushed' ? '已推送' : (u.push_status === 'failed' ? '推送失败' : '待推送');
+            return `
+                <tr>
+                    <td><input type="checkbox" class="up-url-check" value="${u.id}" /></td>
+                    <td>${idx}</td>
+                    <td class="up-url-cell" title="${u.url}">${u.url}</td>
+                    <td><span class="up-status ${statusClass}">${statusText}</span></td>
+                    <td>${u.pushed_at || '-'}</td>
+                    <td><button class="up-del-btn" onclick="upDeleteUrl(${u.id})"><i class="fas fa-trash"></i></button></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    document.getElementById('upUrlCount').textContent = `共${UP_TOTAL}条`;
+    upRenderPagination();
+}
+
+// ---- 分页 ----
+function upRenderPagination() {
+    const pages = Math.ceil(UP_TOTAL / UP_PER_PAGE);
+    if (pages <= 1) {
+        document.getElementById('upPagination').innerHTML = '';
+        return;
+    }
+
+    let html = '';
+    if (UP_CURRENT_PAGE > 1) {
+        html += `<button class="up-page-btn" onclick="upGoPage(${UP_CURRENT_PAGE - 1})"><i class="fas fa-chevron-left"></i></button>`;
+    }
+    let start = Math.max(1, UP_CURRENT_PAGE - 2);
+    let end = Math.min(pages, start + 4);
+    start = Math.max(1, end - 4);
+    for (let p = start; p <= end; p++) {
+        html += `<button class="up-page-btn ${p === UP_CURRENT_PAGE ? 'active' : ''}" onclick="upGoPage(${p})">${p}</button>`;
+    }
+    if (UP_CURRENT_PAGE < pages) {
+        html += `<button class="up-page-btn" onclick="upGoPage(${UP_CURRENT_PAGE + 1})"><i class="fas fa-chevron-right"></i></button>`;
+    }
+    document.getElementById('upPagination').innerHTML = html;
+}
+
+function upGoPage(page) {
+    UP_CURRENT_PAGE = page;
+    upLoadUrls();
+}
+
+// ---- 全选/取消全选 ----
+function upToggleSelectAll(cb) {
+    document.querySelectorAll('.up-url-check').forEach(c => c.checked = cb.checked);
+}
+
+// ---- 删除URL ----
+async function upDeleteUrl(id) {
+    if (!confirm('确定删除这条URL？')) return;
+    const res = await apiCall(`/api/site-urls/${id}`, 'DELETE');
+    if (res && res.success) {
+        showToast('已删除', 'success');
+        upLoadUrls();
+        upLoadDomains();
+        upLoadStats();
+    }
+}
+
+// ---- 清空域名URL ----
+async function upClearDomainUrls() {
+    if (!UP_CURRENT_DOMAIN) return;
+    if (!confirm(`确定清空 ${UP_CURRENT_DOMAIN} 的所有URL记录？此操作不可恢复！`)) return;
+    const res = await apiCall('/api/site-urls/clear', 'POST', { domain: UP_CURRENT_DOMAIN });
+    if (res && res.success) {
+        showToast('已清空', 'success');
+        UP_CURRENT_DOMAIN = '';
+        document.getElementById('upUrlCard').style.display = 'none';
+        upLoadDomains();
+        upLoadStats();
+    }
+}
+
+// ---- 加载Token列表 ----
+async function upLoadTokens() {
+    const res = await apiCall('/api/baidu-tokens');
+    if (!res || !res.success) return;
+
+    const container = document.getElementById('upTokenList');
+    const tokens = res.tokens || [];
+
+    if (tokens.length === 0) {
+        container.innerHTML = '<div class="up-empty">暂无Token，请点击"添加Token"</div>';
+        return;
+    }
+
+    container.innerHTML = tokens.map(t => `
+        <div class="up-token-item">
+            <div class="up-token-info">
+                <div class="up-token-domain">${t.site_domain}</div>
+                <div class="up-token-detail">
+                    <span class="up-tag ${t.push_type === 'daily' ? 'up-tag-daily' : 'up-tag-normal'}">
+                        ${t.push_type === 'daily' ? '快速收录' : '普通收录'}
+                    </span>
+                    <span class="up-token-key">Token: ${t.token.substring(0, 6)}****${t.token.substring(t.token.length - 4)}</span>
+                    ${t.remain_count >= 0 ? `<span class="up-tag up-tag-remain">剩余${t.remain_count}</span>` : ''}
+                </div>
+                ${t.last_push_at ? `<div class="up-token-time">上次推送: ${t.last_push_at}</div>` : ''}
+            </div>
+            <button class="up-del-btn" onclick="upDeleteToken(${t.id})" title="删除"><i class="fas fa-trash"></i></button>
+        </div>
+    `).join('');
+}
+
+// ---- Token模态框 ----
+function upShowTokenModal() {
+    document.getElementById('upTokenModal').style.display = 'flex';
+}
+function upCloseTokenModal() {
+    document.getElementById('upTokenModal').style.display = 'none';
+    document.getElementById('upTokenDomain').value = '';
+    document.getElementById('upTokenValue').value = '';
+    // 如果当前选中了域名，自动填充
+    if (UP_CURRENT_DOMAIN) {
+        document.getElementById('upTokenDomain').value = UP_CURRENT_DOMAIN;
+    }
+}
+
+// ---- 保存Token ----
+async function upSaveToken() {
+    const site_domain = document.getElementById('upTokenDomain').value.trim().toLowerCase();
+    const token = document.getElementById('upTokenValue').value.trim();
+    const push_type = document.getElementById('upTokenType').value;
+
+    if (!site_domain || !token) {
+        showToast('请填写站点域名和Token', 'warning');
+        return;
+    }
+
+    const res = await apiCall('/api/baidu-tokens', 'POST', { site_domain, token, push_type });
+    if (res && res.success) {
+        showToast('Token已保存', 'success');
+        upCloseTokenModal();
+        upLoadTokens();
+        upLoadStats();
+    } else {
+        showToast(res ? res.message : '保存失败', 'error');
+    }
+}
+
+// ---- 删除Token ----
+async function upDeleteToken(id) {
+    if (!confirm('确定删除此Token？')) return;
+    const res = await apiCall(`/api/baidu-tokens/${id}`, 'DELETE');
+    if (res && res.success) {
+        showToast('已删除', 'success');
+        upLoadTokens();
+        upLoadStats();
+    }
+}
+
+// ---- 刷新域名列表 ----
+function upRefreshDomains() {
+    upLoadDomains();
+    upLoadStats();
+}
+
+// ---- 推送到百度 ----
+async function upPushToBaidu() {
+    if (!UP_CURRENT_DOMAIN) {
+        showToast('请先选择域名', 'warning');
+        return;
+    }
+
+    // 获取选中的URL ID
+    const checked = document.querySelectorAll('.up-url-check:checked');
+    const urlIds = Array.from(checked).map(c => parseInt(c.value));
+    const pushType = document.getElementById('upPushTypeSelect').value;
+
+    const btn = document.getElementById('upPushBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 推送中...';
+
+    const payload = { domain: UP_CURRENT_DOMAIN, push_type: pushType };
+    if (urlIds.length > 0) {
+        payload.url_ids = urlIds;
+    }
+
+    const res = await apiCall('/api/baidu-push', 'POST', payload);
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-paper-plane"></i> 推送到百度';
+
+    if (res && res.success) {
+        const resultDiv = document.getElementById('upPushResult');
+        resultDiv.style.display = '';
+
+        let html = `<div class="up-push-success">
+            <i class="fas fa-circle-check"></i>
+            <div>
+                <strong>推送完成</strong>
+                <div class="up-push-detail">
+                    总计推送: ${res.total_pushed} 条 | 成功: ${res.success_count} 条
+                    ${res.remain !== undefined ? ` | 剩余额度: ${res.remain}` : ''}
+                </div>
+            </div>
+        </div>`;
+
+        // 显示详情
+        if (res.details && res.details.length > 0) {
+            const firstDetail = res.details[0].result;
+            if (firstDetail.not_same_site && firstDetail.not_same_site.length > 0) {
+                html += `<div class="up-push-warn">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <div>
+                        <strong>${firstDetail.not_same_site.length} 个URL不属于该站点：</strong>
+                        <div class="up-push-warn-list">${firstDetail.not_same_site.slice(0, 5).map(u => `<div>${u}</div>`).join('')}${firstDetail.not_same_site.length > 5 ? `<div>... 等共${firstDetail.not_same_site.length}条</div>` : ''}</div>
+                    </div>
+                </div>`;
+            }
+            if (firstDetail.not_valid && firstDetail.not_valid.length > 0) {
+                html += `<div class="up-push-warn">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <div>
+                        <strong>${firstDetail.not_valid.length} 个URL格式无效：</strong>
+                        <div class="up-push-warn-list">${firstDetail.not_valid.slice(0, 5).map(u => `<div>${u}</div>`).join('')}${firstDetail.not_valid.length > 5 ? `<div>... 等共${firstDetail.not_valid.length}条</div>` : ''}</div>
+                    </div>
+                </div>`;
+            }
+        }
+
+        resultDiv.innerHTML = html;
+        showToast(`推送完成！成功${res.success_count}条`, 'success');
+        upLoadUrls();
+        upLoadDomains();
+        upLoadStats();
+        upLoadTokens();
+    } else {
+        const resultDiv = document.getElementById('upPushResult');
+        resultDiv.style.display = '';
+        resultDiv.innerHTML = `<div class="up-push-error">
+            <i class="fas fa-circle-xmark"></i>
+            <div>
+                <strong>推送失败</strong>
+                <div class="up-push-detail">${res ? res.message : '未知错误'}</div>
+            </div>
+        </div>`;
+        showToast(res ? res.message : '推送失败', 'error');
+    }
+}
+
+// ---- 初始化 ----
+(async function() {
+    await Promise.all([upLoadStats(), upLoadDomains(), upLoadTokens()]);
+})();
+</script>
+{% endblock %}

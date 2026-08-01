@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}客户管理 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">客户管理</h1>
+        <p class="page-subtitle">管理客户信息、网站与联系方式</p>
+    </div>
+    <button class="btn btn-primary" onclick="showCustomerModal()">
+        <i class="fas fa-plus"></i>
+        <span>添加客户</span>
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        {% if customer_list %}
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>客户名称</th>
+                        <th>网站地址</th>
+                        <th>主机平台</th>
+                        <th>联系方式</th>
+                        <th>维护到期</th>
+                        <th>最新状态</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in customer_list %}
+                    {% set c = item.customer %}
+                    {% set lc = item.latest_check %}
+                    <tr>
+                        <td>
+                            <strong>{{ c.name }}</strong>
+                            {% if c.notes %}
+                            <div class="row-notes">{{ c.notes }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ c.website_url }}" target="_blank" class="link-text">
+                                {{ c.website_url }} <i class="fas fa-external-link-alt" style="font-size:10px;"></i>
+                            </a>
+                        </td>
+                        <td>{{ c.hosting_platform or '<span class="text-muted">-</span>' | safe }}</td>
+                        <td>
+                            {% if c.contact_type == 'wechat' %}
+                                <span class="contact-tag wechat"><i class="fab fa-weixin"></i> {{ c.contact_value }}</span>
+                            {% elif c.contact_type == 'wangwang' %}
+                                <span class="contact-tag wangwang"><i class="fas fa-comment"></i> {{ c.contact_value }}</span>
+                            {% elif c.contact_type == 'qq' %}
+                                <span class="contact-tag qq"><i class="fab fa-qq"></i> {{ c.contact_value }}</span>
+                            {% elif c.contact_type == 'phone' %}
+                                <span class="contact-tag phone"><i class="fas fa-phone"></i> {{ c.contact_value }}</span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if c.maintenance_expiry %}
+                                <span class="date-text">{{ c.maintenance_expiry }}</span>
+                            {% else %}
+                                <span class="text-muted">未设置</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if lc %}
+                                {% if lc.status == 'ok' %}
+                                    <span class="badge badge-success"><i class="fas fa-circle-check"></i> 正常</span>
+                                {% elif lc.status == 'warning' %}
+                                    <span class="badge badge-warning"><i class="fas fa-circle-exclamation"></i> 警告</span>
+                                {% else %}
+                                    <span class="badge badge-error"><i class="fas fa-circle-xmark"></i> 异常</span>
+                                {% endif %}
+                                <div class="text-muted" style="font-size:11px;margin-top:2px;">{{ lc.check_time }}</div>
+                            {% else %}
+                                <span class="badge badge-muted">未检测</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="icon-btn check-btn" onclick="checkSingle({{ c.id }}, '{{ c.name }}')"
+                                        title="检测网站">
+                                    <i class="fas fa-satellite-dish"></i>
+                                </button>
+                                <button class="icon-btn edit-btn" onclick="showCustomerModal({{ c.id }})"
+                                        title="编辑客户">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                                <button class="icon-btn delete-btn" onclick="deleteCustomer({{ c.id }}, '{{ c.name }}')"
+                                        title="删除客户">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-user-plus"></i>
+            <p>暂无客户</p>
+            <span>点击"添加客户"开始管理你的客户网站</span>
+            <button class="btn btn-primary" style="margin-top:20px;" onclick="showCustomerModal()">
+                <i class="fas fa-plus"></i> 添加第一个客户
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

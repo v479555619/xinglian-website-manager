@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}星涟网络科技管理系统{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- 名言公告栏 -->
+    <div class="motto-bar">
+        <div class="motto-glow"></div>
+        <div class="motto-track">
+            <span class="motto-text">{{ motto_text }}</span>
+            <span class="motto-sep">✦</span>
+            <span class="motto-text">{{ motto_text }}</span>
+            <span class="motto-sep">✦</span>
+            <span class="motto-text">{{ motto_text }}</span>
+        </div>
+    </div>
+
+    <!-- Canvas 动态背景 -->
+    <canvas id="bgCanvas"></canvas>
+
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">
+                <i class="fas fa-water"></i>
+            </div>
+            <div class="logo-text">
+                <span class="logo-title">星涟科技</span>
+                <span class="logo-subtitle">网络科技管理系统</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="/" class="nav-item {% if request.path == '/' %}active{% endif %}">
+                <i class="fas fa-gauge-high"></i>
+                <span>{{ nav_labels.dashboard }}</span>
+            </a>
+            <a href="/customers" class="nav-item {% if request.path == '/customers' %}active{% endif %}">
+                <i class="fas fa-users"></i>
+                <span>{{ nav_labels.customers }}</span>
+            </a>
+            <a href="/monitor" class="nav-item {% if request.path == '/monitor' %}active{% endif %}">
+                <i class="fas fa-radar"></i>
+                <span>{{ nav_labels.monitor }}</span>
+            </a>
+            <a href="/whois" class="nav-item {% if request.path == '/whois' %}active{% endif %}">
+                <i class="fas fa-fingerprint"></i>
+                <span>{{ nav_labels.whois }}</span>
+            </a>
+            <a href="/memos" class="nav-item {% if request.path == '/memos' %}active{% endif %}">
+                <i class="fas fa-bookmark"></i>
+                <span>{{ nav_labels['memos'] }}</span>
+            </a>
+            <a href="/source-viewer" class="nav-item {% if request.path == '/source-viewer' %}active{% endif %}">
+                <i class="fas fa-stethoscope"></i>
+                <span>{{ nav_labels['source-viewer'] }}</span>
+            </a>
+            <a href="/url-push" class="nav-item {% if request.path == '/url-push' %}active{% endif %}">
+                <i class="fas fa-paper-plane"></i>
+                <span>{{ nav_labels['url-push'] }}</span>
+            </a>
+            <a href="/risk-scan" class="nav-item {% if request.path == '/risk-scan' %}active{% endif %}">
+                <i class="fas fa-shield-halved"></i>
+                <span>{{ nav_labels['risk-scan'] }}</span>
+            </a>
+            <a href="/nav" class="nav-item {% if request.path == '/nav' %}active{% endif %}">
+                <i class="fas fa-compass"></i>
+                <span>{{ nav_labels.nav }}</span>
+            </a>
+            <a href="/settings" class="nav-item {% if request.path == '/settings' %}active{% endif %}">
+                <i class="fas fa-gear"></i>
+                <span>{{ nav_labels.settings }}</span>
+            </a>
+        </nav>
+
+        <!-- 主题切换器 -->
+        <div class="theme-switcher">
+            <div class="theme-switcher-label">
+                <i class="fas fa-palette"></i>
+                <span>主题风格</span>
+            </div>
+            <div class="theme-buttons">
+                <button class="theme-btn" data-theme="matrix" title="数字雨">
+                    <i class="fas fa-code"></i>
+                </button>
+                <button class="theme-btn" data-theme="starry" title="星空">
+                    <i class="fas fa-star"></i>
+                </button>
+                <button class="theme-btn" data-theme="snow" title="冰雪漂浮">
+                    <i class="fas fa-snowflake"></i>
+                </button>
+                <button class="theme-btn" data-theme="spring" title="春季春雨">
+                    <i class="fas fa-seedling"></i>
+                </button>
+                <button class="theme-btn" data-theme="fresh" title="清新版">
+                    <i class="fas fa-leaf"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 手动锁定 -->
+        <button class="sidebar-lock-btn" onclick="lockSystem()" title="手动锁定系统，离开时保护信息安全">
+            <i class="fas fa-lock"></i>
+            <span>锁定系统</span>
+        </button>
+
+        <div class="sidebar-footer">
+            <div class="status-card">
+                <div class="status-indicator">
+                    <span class="status-dot {% if check_in_progress %}checking{% else %}online{% endif %}"></span>
+                    <span class="status-text">
+                        {% if check_in_progress %}
+                            正在检测中...
+                        {% else %}
+                            系统运行中
+                        {% endif %}
+                    </span>
+                </div>
+                {% if last_check_time %}
+                <div class="status-time">
+                    <i class="far fa-clock"></i> 上次检测: {{ last_check_time }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Toast通知 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- 模态框容器 -->
+    <div id="modalContainer"></div>
+
+    <!-- 自动锁屏遮罩 -->
+    <canvas id="lockCanvas" style="display:none;"></canvas>
+    <div class="lock-overlay" id="lockOverlay" style="display:none;">
+        <div class="lock-overlay-content">
+            <div class="lock-overlay-icon">
+                <i class="fas fa-lock"></i>
+            </div>
+            <div class="lock-overlay-banner">
+                <i class="fas fa-shield-halved"></i>
+                <div>
+                    <strong>机密信息 · 系统已锁定</strong>
+                    <span>系统检测到30分钟无操作，已自动锁定。请输入安全密码解锁。</span>
+                </div>
+            </div>
+            <div class="lock-overlay-card">
+                <h2>星涟网络科技管理系统</h2>
+                <p class="lock-subtitle">请输入密码解锁继续操作</p>
+                <div class="lock-input-wrap">
+                    <i class="fas fa-key"></i>
+                    <input type="password" id="lockPasswordInput" placeholder="请输入安全密码"
+                           autocomplete="off" autofocus>
+                    <i class="fas fa-eye-slash lock-toggle-pwd" id="lockTogglePwd"></i>
+                </div>
+                <button class="lock-unlock-btn" id="lockUnlockBtn">
+                    <i class="fas fa-unlock"></i> 解锁
+                </button>
+                <div class="lock-error" id="lockError"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 黑洞动画 -->
+    <script>
+    (function() {
+        var canvas = null, ctx = null, animId = null;
+        var particles = [], stars = [];
+        var centerX = 0, centerY = 0;
+        var width = 0, height = 0;
+
+        function resize() {
+            if (!canvas) return;
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            centerX = width / 2;
+            centerY = height / 2;
+        }
+
+        function initParticles() {
+            particles = [];
+            // 吸积盘粒子：环形分布在黑洞周围
+            for (var i = 0; i < 400; i++) {
+                var angle = Math.random() * Math.PI * 2;
+                var dist = 80 + Math.random() * 220;
+                particles.push({
+                    angle: angle,
+                    dist: dist,
+                    speed: (0.3 + Math.random() * 1.8) / (dist / 80),
+                    radius: 0.5 + Math.random() * 2.5,
+                    opacity: 0.3 + Math.random() * 0.7,
+                    hue: Math.random() < 0.3 ? 260 + Math.random() * 40 : (Math.random() < 0.5 ? 200 + Math.random() * 60 : 20 + Math.random() * 30),
+                    decay: 0.995 + Math.random() * 0.0048,
+                    life: 1
+                });
+            }
+            // 背景星点
+            stars = [];
+            for (var j = 0; j < 200; j++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: 0.3 + Math.random() * 1.2,
+                    twinkle: Math.random() * Math.PI * 2,
+                    twinkleSpeed: 0.01 + Math.random() * 0.03,
+                    opacity: 0.4 + Math.random() * 0.6
+                });
+            }
+        }
+
+        function drawBlackHole() {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, width, height);
+
+            // 背景星星
+            for (var i = 0; i < stars.length; i++) {
+                var s = stars[i];
+                s.twinkle += s.twinkleSpeed;
+                var alpha = s.opacity * (0.5 + 0.5 * Math.sin(s.twinkle));
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(180,200,255,' + alpha + ')';
+                ctx.fill();
+
+                // 靠近黑洞的星点被拉弯
+                var dx = s.x - centerX, dy = s.y - centerY;
+                var d = Math.sqrt(dx * dx + dy * dy);
+                if (d < 350 && d > 60) {
+                    var pull = (350 - d) / 350;
+                    s.x -= (dx / d) * pull * 0.5;
+                    s.y -= (dy / d) * pull * 0.5;
+                }
+            }
+
+            // 吸积盘粒子
+            for (var j = 0; j < particles.length; j++) {
+                var p = particles[j];
+                p.angle += p.speed * 0.02;
+                p.dist *= p.decay;
+                p.life *= 0.9998;
+
+                // 距离太近或生命耗尽 → 重生
+                if (p.dist < 50 || p.life < 0.05) {
+                    p.angle = Math.random() * Math.PI * 2;
+                    p.dist = 80 + Math.random() * 220;
+                    p.life = 1;
+                    p.speed = (0.3 + Math.random() * 1.8) / (p.dist / 80);
+                }
+
+                var px = centerX + Math.cos(p.angle) * p.dist;
+                var py = centerY + Math.sin(p.angle) * p.dist * 0.4; // 扁平化，更像吸积盘
+
+                // 越靠近越亮
+                var glow = 1 - (p.dist - 50) / 250;
+                var alpha = p.opacity * p.life * (0.3 + glow * 0.7);
+
+                ctx.beginPath();
+                ctx.arc(px, py, p.radius * (1 + glow * 1.5), 0, Math.PI * 2);
+
+                // 颜色渐变：紫蓝 → 青 → 橙金（靠近中心变热）
+                var hue = p.hue;
+                if (p.dist < 120) hue = 30 + (p.dist - 50) / 70 * 30; // 靠近变橙色
+                ctx.fillStyle = 'hsla(' + hue + ', 80%, ' + (50 + glow * 30) + '%,' + alpha + ')';
+                ctx.fill();
+
+                // 发光拖尾
+                var prevX = centerX + Math.cos(p.angle - 0.03) * p.dist * 1.02;
+                var prevY = centerY + Math.sin(p.angle - 0.03) * p.dist * 1.02 * 0.4;
+                ctx.beginPath();
+                ctx.moveTo(prevX, prevY);
+                ctx.lineTo(px, py);
+                ctx.strokeStyle = 'hsla(' + hue + ', 70%, 60%,' + (alpha * 0.3) + ')';
+                ctx.lineWidth = p.radius * 0.8;
+                ctx.stroke();
+            }
+
+            // 黑洞中心 —— 多层光晕
+            var gradient;
+
+            // 最外层事件视界光晕
+            gradient = ctx.createRadialGradient(centerX, centerY, 30, centerX, centerY, 90);
+            gradient.addColorStop(0, 'rgba(30, 10, 60, 0.9)');
+            gradient.addColorStop(0.3, 'rgba(80, 20, 120, 0.4)');
+            gradient.addColorStop(0.6, 'rgba(40, 80, 200, 0.1)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 90, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // 内层暗核
+            gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 40);
+            gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
+            gradient.addColorStop(0.6, 'rgba(5, 2, 20, 0.95)');
+            gradient.addColorStop(1, 'rgba(30, 10, 50, 0.3)');
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 40, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // 事件视界亮环
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 42, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(180, 120, 255, 0.25)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 48, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(100, 160, 255, 0.12)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // 光子环（引力透镜效果）
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 55, 0, Math.PI * 0.7);
+            ctx.strokeStyle = 'rgba(255, 200, 100, 0.2)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(centerX + 4, centerY - 3, 58, Math.PI * 1.8, Math.PI * 0.8);
+            ctx.strokeStyle = 'rgba(200, 220, 255, 0.15)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function animate() {
+            drawBlackHole();
+            animId = requestAnimationFrame(animate);
+        }
+
+        window.startLockAnimation = function() {
+            canvas = document.getElementById('lockCanvas');
+            if (!canvas) return;
+            ctx = canvas.getContext('2d');
+            resize();
+            initParticles();
+            if (animId) cancelAnimationFrame(animId);
+            animate();
+            window.addEventListener('resize', function() {
+                resize();
+                initParticles();
+            });
+        };
+
+        window.stopLockAnimation = function() {
+            if (animId) {
+                cancelAnimationFrame(animId);
+                animId = null;
+            }
+        };
+    })();
+    </script>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}?v=4"></script>
+    <script src="{{ url_for('static', filename='js/themes.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

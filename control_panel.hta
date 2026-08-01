@@ -1,0 +1,291 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<title>SiteGuard 控制面板</title>
+<HTA:APPLICATION
+    ID="SiteGuardPanel"
+    APPLICATIONNAME="SiteGuardPanel"
+    BORDER="dialog"
+    CAPTION="yes"
+    ICON="C:\Users\xingyun\WorkBuddy\2026-07-09-22-51-24\website_manager\start_icon.ico"
+    MAXIMIZEBUTTON="no"
+    MINIMIZEBUTTON="no"
+    SCROLL="no"
+    SHOWINTASKBAR="yes"
+    SINGLEINSTANCE="yes"
+    WINDOWSTATE="normal"
+/>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
+    padding: 20px;
+    color: #1a202c;
+    user-select: none;
+}
+.header { text-align: center; margin-bottom: 18px; }
+.header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #2d3748;
+    margin-bottom: 4px;
+}
+.header p {
+    font-size: 12px;
+    color: #718096;
+}
+.status-bar {
+    text-align: center;
+    padding: 12px;
+    margin-bottom: 16px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+.status-running {
+    background: #c6f6d5;
+    color: #22543d;
+    border: 1px solid #48bb78;
+}
+.status-stopped {
+    background: #fed7d7;
+    color: #742a2a;
+    border: 1px solid #f56565;
+}
+.status-loading {
+    background: #feebc8;
+    color: #744210;
+    border: 1px solid #ed8936;
+}
+.btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.btn {
+    padding: 16px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+.btn:active { transform: translateY(0); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.btn-start { background: linear-gradient(135deg, #38a169, #48bb78); }
+.btn-stop { background: linear-gradient(135deg, #e53e3e, #f56565); }
+.btn-restart { background: linear-gradient(135deg, #3182ce, #4299e1); }
+.btn-open { background: linear-gradient(135deg, #805ad5, #9f7aea); }
+.footer {
+    text-align: center;
+    font-size: 11px;
+    color: #a0aec0;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+}
+</style>
+<script language="VBScript">
+Option Explicit
+
+Dim AppDir, Python, GuardScript, AppScript, Port, Url
+
+AppDir = "C:\Users\xingyun\WorkBuddy\2026-07-09-22-51-24\website_manager"
+Python = "C:\Users\xingyun\.workbuddy\binaries\python\envs\default\Scripts\python.exe"
+GuardScript = AppDir & "\service_guard.py"
+AppScript = AppDir & "\app.py"
+Port = 5000
+Url = "http://127.0.0.1:" & Port
+
+' ==================== 辅助函数 ====================
+
+Function IsPortListening(p)
+    Dim sh, exec, line
+    Set sh = CreateObject("WScript.Shell")
+    Set exec = sh.Exec("cmd /c netstat -ano | findstr :" & p & " | findstr LISTENING")
+    line = ""
+    Do While Not exec.StdOut.AtEndOfStream
+        line = exec.StdOut.ReadLine()
+        Exit Do
+    Loop
+    IsPortListening = (Len(Trim(line)) > 0)
+End Function
+
+Sub SetStatus(text, cls)
+    statusEl.className = "status-bar " & cls
+    statusEl.innerHTML = text
+End Sub
+
+Sub UpdateStatus()
+    If IsPortListening(Port) Then
+        SetStatus "<span>&#128994;</span> 系统运行中", "status-running"
+    Else
+        SetStatus "<span>&#128308;</span> 系统已停止", "status-stopped"
+    End If
+End Sub
+
+Sub RunHidden(cmd)
+    Dim sh
+    Set sh = CreateObject("WScript.Shell")
+    sh.Run cmd, 0, False
+End Sub
+
+Sub KillProcess(pattern)
+    Dim sh
+    Set sh = CreateObject("WScript.Shell")
+    sh.Run "cmd /c wmic process where ""commandline like '%" & Replace(pattern, "\", "\\") & "%'"" call terminate", 0, True
+End Sub
+
+' ==================== 按钮事件 ====================
+
+Sub btnStart_onClick()
+    btnStart.disabled = True
+    SetStatus "<span>&#9203;</span> 正在启动...", "status-loading"
+
+    If IsPortListening(Port) Then
+        SetStatus "<span>&#128994;</span> 系统已在运行中", "status-running"
+        btnStart.disabled = False
+        Exit Sub
+    End If
+
+    ' 启动守护进程
+    RunHidden """" & Python & """ """ & GuardScript & """"
+
+    ' 等待端口就绪（最多15秒）
+    Dim i, ready
+    ready = False
+    For i = 1 To 15
+        setTimeout "CheckStartStatus()", 1000
+        Exit Sub
+    Next
+End Sub
+
+Dim startCheckCount
+startCheckCount = 0
+
+Sub CheckStartStatus()
+    startCheckCount = startCheckCount + 1
+    If IsPortListening(Port) Then
+        SetStatus "<span>&#128994;</span> 系统已启动", "status-running"
+        btnStart.disabled = False
+        ' 打开浏览器
+        Dim sh
+        Set sh = CreateObject("WScript.Shell")
+        sh.Run "cmd /c start " & Url, 0, False
+    ElseIf startCheckCount < 15 Then
+        setTimeout "CheckStartStatus()", 1000
+    Else
+        SetStatus "<span>&#10060;</span> 启动超时，请检查日志", "status-stopped"
+        btnStart.disabled = False
+        startCheckCount = 0
+    End If
+End Sub
+
+Sub btnStop_onClick()
+    btnStop.disabled = True
+    SetStatus "<span>&#9203;</span> 正在停止...", "status-loading"
+
+    ' 先杀守护进程（防止自动重启）
+    KillProcess GuardScript
+    Dim sh
+    Set sh = CreateObject("WScript.Shell")
+    sh.Run "cmd /c ping 127.0.0.1 -n 2 >nul", 0, True
+
+    ' 再杀 app.py
+    KillProcess AppScript
+    sh.Run "cmd /c ping 127.0.0.1 -n 3 >nul", 0, True
+
+    ' 确认端口释放
+    If IsPortListening(Port) Then
+        ' 强制杀占用端口的进程
+        sh.Run "cmd /c for /f ""tokens=5"" %a in ('netstat -ano ^| findstr :" & Port & " ^| findstr LISTENING') do taskkill /F /PID %a", 0, True
+    End If
+
+    SetStatus "<span>&#128308;</span> 系统已停止", "status-stopped"
+    btnStop.disabled = False
+End Sub
+
+Sub btnRestart_onClick()
+    btnRestart.disabled = True
+    SetStatus "<span>&#9203;</span> 正在重启...", "status-loading"
+
+    ' 停止
+    KillProcess GuardScript
+    Dim sh
+    Set sh = CreateObject("WScript.Shell")
+    sh.Run "cmd /c ping 127.0.0.1 -n 2 >nul", 0, True
+    KillProcess AppScript
+    sh.Run "cmd /c ping 127.0.0.1 -n 4 >nul", 0, True
+
+    ' 启动
+    RunHidden """" & Python & """ """ & GuardScript & """"
+
+    ' 等待启动
+    restartCount = 0
+    setTimeout "CheckRestartStatus()", 1000
+End Sub
+
+Dim restartCount
+restartCount = 0
+
+Sub CheckRestartStatus()
+    restartCount = restartCount + 1
+    If IsPortListening(Port) Then
+        SetStatus "<span>&#128994;</span> 系统已重启", "status-running"
+        btnRestart.disabled = False
+    ElseIf restartCount < 15 Then
+        setTimeout "CheckRestartStatus()", 1000
+    Else
+        SetStatus "<span>&#10060;</span> 重启超时", "status-stopped"
+        btnRestart.disabled = False
+        restartCount = 0
+    End If
+End Sub
+
+Sub btnOpen_onClick()
+    Dim sh
+    Set sh = CreateObject("WScript.Shell")
+    sh.Run "cmd /c start " & Url, 0, False
+    SetStatus "<span>&#128249;</span> 已打开浏览器", "status-running"
+End Sub
+
+' ==================== 窗口初始化 ====================
+Sub Window_OnLoad
+    window.resizeTo 420, 380
+    UpdateStatus
+    ' 每5秒刷新状态
+    setInterval "UpdateStatus()", 5000
+End Sub
+</script>
+</head>
+<body>
+<div class="header">
+    <h1>网站管理系统</h1>
+    <p>星涟网络科技管理系统 v1.0</p>
+</div>
+
+<div id="statusEl" class="status-bar status-stopped">检查中...</div>
+
+<div class="btn-grid">
+    <button id="btnStart" class="btn btn-start" onclick="btnStart_onClick()">&#9654; 启动系统</button>
+    <button id="btnStop" class="btn btn-stop" onclick="btnStop_onClick()">&#9724; 停止系统</button>
+    <button id="btnRestart" class="btn btn-restart" onclick="btnRestart_onClick()">&#8635; 重启系统</button>
+    <button id="btnOpen" class="btn btn-open" onclick="btnOpen_onClick()">&#127760; 打开浏览器</button>
+</div>
+
+<div class="footer">
+    端口: 5000 &nbsp;|&nbsp; 地址: 127.0.0.1:5000 &nbsp;|&nbsp; 守护进程自动重启
+</div>
+</body>
+</html>

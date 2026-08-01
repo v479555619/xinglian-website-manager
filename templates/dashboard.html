@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% block title %}仪表盘 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">仪表盘</h1>
+        <p class="page-subtitle">网站监控总览与实时状态</p>
+    </div>
+    <button class="btn btn-primary" onclick="checkAllWebsites()">
+        <i class="fas fa-satellite-dish"></i>
+        <span>一键检测全部</span>
+    </button>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stats-grid">
+    <div class="stat-card stat-blue">
+        <div class="stat-icon"><i class="fas fa-users"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ total_customers }}</div>
+            <div class="stat-label">客户总数</div>
+        </div>
+        <div class="stat-bg-icon"><i class="fas fa-users"></i></div>
+    </div>
+
+    <div class="stat-card stat-cyan">
+        <div class="stat-icon"><i class="fas fa-globe"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ total_websites }}</div>
+            <div class="stat-label">监控网站</div>
+        </div>
+        <div class="stat-bg-icon"><i class="fas fa-globe"></i></div>
+    </div>
+
+    <div class="stat-card stat-red">
+        <div class="stat-icon"><i class="fas fa-triangle-exclamation"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ latest_issues }}</div>
+            <div class="stat-label">异常网站</div>
+        </div>
+        <div class="stat-bg-icon"><i class="fas fa-triangle-exclamation"></i></div>
+    </div>
+
+    <div class="stat-card stat-amber">
+        <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ expiring }}</div>
+            <div class="stat-label">即将到期</div>
+        </div>
+        <div class="stat-bg-icon"><i class="fas fa-hourglass-half"></i></div>
+    </div>
+
+    <div class="stat-card stat-purple">
+        <div class="stat-icon"><i class="fas fa-calendar-xmark"></i></div>
+        <div class="stat-info">
+            <div class="stat-value">{{ expired }}</div>
+            <div class="stat-label">已过期</div>
+        </div>
+        <div class="stat-bg-icon"><i class="fas fa-calendar-xmark"></i></div>
+    </div>
+</div>
+
+<div class="content-grid">
+    <!-- 最近检测结果 -->
+    <div class="card col-2">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-list-check"></i> 最近检测结果</h2>
+            <a href="/monitor" class="card-link">查看全部 <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <div class="card-body">
+            {% if recent_checks %}
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>客户名称</th>
+                            <th>网站</th>
+                            <th>状态</th>
+                            <th>问题摘要</th>
+                            <th>检测时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for check in recent_checks %}
+                        <tr class="clickable-row" onclick="showCheckDetail({{ check.id }})">
+                            <td><strong>{{ check.customer_name }}</strong></td>
+                            <td class="url-cell">{{ check.website_url }}</td>
+                            <td>
+                                {% if check.status == 'ok' %}
+                                    <span class="badge badge-success"><i class="fas fa-circle-check"></i> 正常</span>
+                                {% elif check.status == 'warning' %}
+                                    <span class="badge badge-warning"><i class="fas fa-circle-exclamation"></i> 警告</span>
+                                {% else %}
+                                    <span class="badge badge-error"><i class="fas fa-circle-xmark"></i> 异常</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% set issues = check.issues | from_json %}
+                                {% if issues %}
+                                    <span class="issue-text">{{ issues[0] }}</span>
+                                    {% if issues | length > 1 %}
+                                        <span class="issue-more">+{{ issues | length - 1 }}</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">无</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted">{{ check.check_time }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <i class="fas fa-inbox"></i>
+                <p>暂无检测记录</p>
+                <span>添加客户网站后，点击"一键检测"开始监控</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 到期提醒 -->
+    <div class="card col-1">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-bell"></i> 维护到期提醒</h2>
+        </div>
+        <div class="card-body">
+            {% if expired_customers or expiring_customers %}
+                {% if expired_customers %}
+                <div class="expiry-section">
+                    <div class="expiry-title expired"><i class="fas fa-circle-xmark"></i> 已过期</div>
+                    {% for c in expired_customers %}
+                    <div class="expiry-item expired">
+                        <div class="expiry-info">
+                            <div class="expiry-name">{{ c.name }}</div>
+                            <div class="expiry-url">{{ c.website_url }}</div>
+                        </div>
+                        <div class="expiry-date expired">{{ c.maintenance_expiry }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if expiring_customers %}
+                <div class="expiry-section">
+                    <div class="expiry-title expiring"><i class="fas fa-hourglass-half"></i> 30天内到期</div>
+                    {% for c in expiring_customers %}
+                    <div class="expiry-item expiring">
+                        <div class="expiry-info">
+                            <div class="expiry-name">{{ c.name }}</div>
+                            <div class="expiry-url">{{ c.website_url }}</div>
+                        </div>
+                        <div class="expiry-date expiring">{{ c.maintenance_expiry }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% else %}
+            <div class="empty-state small">
+                <i class="fas fa-check-circle"></i>
+                <p>暂无到期提醒</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 检测进度轮询
+let pollTimer = null;
+function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(async () => {
+        try {
+            const res = await fetch('/api/check_status');
+            const data = await res.json();
+            if (!data.in_progress) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+                showToast('检测完成', 'success');
+                setTimeout(() => location.reload(), 1000);
+            }
+        } catch(e) {}
+    }, 3000);
+}
+</script>
+{% endblock %}

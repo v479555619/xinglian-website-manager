@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}源码诊断 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">
+            <i class="fas fa-stethoscope"></i>
+            网站源码诊断
+        </h1>
+        <p class="page-subtitle">查看PC/手机/百度来路源码 · 百度收录查询 · 安全攻击检测</p>
+    </div>
+</div>
+
+<!-- 搜索区 -->
+<div class="glass-card sv-search-card">
+    <div class="sv-search-row">
+        <div class="sv-input-wrap">
+            <i class="fas fa-globe sv-input-icon"></i>
+            <input type="text" id="svUrl" class="sv-input" placeholder="输入网址，如 example.com 或 https://www.example.com" />
+        </div>
+        <button class="btn btn-primary" id="svAnalyzeBtn" onclick="svAnalyze()">
+            <i class="fas fa-magnifying-glass-chart"></i> 一键诊断
+        </button>
+    </div>
+    <div class="sv-quick-tags" id="svQuickTags">
+        {% for c in customers %}
+        <span class="sv-quick-tag" onclick="document.getElementById('svUrl').value='{{ c.website_url }}'; svAnalyze()">
+            <i class="fas fa-link"></i> {{ c.name }}
+        </span>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- 诊断结果区 -->
+<div id="svResultArea" class="sv-result-area" style="display:none;">
+
+    <!-- 安全诊断报告 -->
+    <div class="glass-card sv-diagnosis-card" id="svDiagnosisCard">
+        <div class="sv-section-header">
+            <h2><i class="fas fa-shield-halved"></i> 安全诊断报告</h2>
+            <span class="sv-risk-badge" id="svRiskBadge">检测中...</span>
+        </div>
+        <div id="svDiagnosisContent"></div>
+    </div>
+
+    <!-- 百度收录 -->
+    <div class="glass-card sv-baidu-card">
+        <div class="sv-section-header">
+            <h2><i class="fas fa-search"></i> 百度收录情况 <span id="svBaiduDomain" class="sv-domain-tag"></span></h2>
+            <a id="svBaiduLink" href="#" target="_blank" class="btn btn-sm btn-ghost">
+                <i class="fas fa-external-link"></i> 百度查看
+            </a>
+        </div>
+        <div id="svBaiduContent"></div>
+    </div>
+
+    <!-- 源码查看（PC + 手机 同时展示） -->
+    <div class="glass-card sv-source-card">
+        <div class="sv-section-header">
+            <h2><i class="fas fa-code"></i> 网页源码查看</h2>
+            <a id="svBaiduSpiderLink" href="#" target="_blank" class="btn btn-sm btn-primary" style="display:none;">
+                <i class="fas fa-spider"></i> 百度蜘蛛 site:收录
+            </a>
+        </div>
+
+        <!-- PC端源码 -->
+        <div class="sv-source-block">
+            <div class="sv-source-block-header">
+                <h3><i class="fas fa-desktop"></i> PC端源代码</h3>
+                <span class="sv-tab-badge" id="svTabPc"></span>
+            </div>
+            <div id="svSourceMetaPc" class="sv-source-meta"></div>
+            <div class="sv-source-wrap">
+                <div class="sv-source-toolbar">
+                    <span class="sv-source-info" id="svSourceInfoPc">等待诊断...</span>
+                    <button class="btn btn-sm btn-ghost" onclick="svCopySource('pc')">
+                        <i class="fas fa-copy"></i> 复制
+                    </button>
+                    <button class="btn btn-sm btn-ghost" onclick="svToggleSourceSize('pc')">
+                        <i class="fas fa-expand"></i> <span id="svExpandTextPc">展开</span>
+                    </button>
+                </div>
+                <pre class="sv-source-code" id="svSourceCodePc"><code>等待诊断...</code></pre>
+            </div>
+        </div>
+
+        <!-- 手机端源码 -->
+        <div class="sv-source-block">
+            <div class="sv-source-block-header">
+                <h3><i class="fas fa-mobile-screen"></i> 手机端源代码</h3>
+                <span class="sv-tab-badge" id="svTabMobile"></span>
+            </div>
+            <div id="svSourceMetaMobile" class="sv-source-meta"></div>
+            <div class="sv-source-wrap">
+                <div class="sv-source-toolbar">
+                    <span class="sv-source-info" id="svSourceInfoMobile">等待诊断...</span>
+                    <button class="btn btn-sm btn-ghost" onclick="svCopySource('mobile')">
+                        <i class="fas fa-copy"></i> 复制
+                    </button>
+                    <button class="btn btn-sm btn-ghost" onclick="svToggleSourceSize('mobile')">
+                        <i class="fas fa-expand"></i> <span id="svExpandTextMobile">展开</span>
+                    </button>
+                </div>
+                <pre class="sv-source-code" id="svSourceCodeMobile"><code>等待诊断...</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- 三端对比 -->
+    <div class="glass-card sv-compare-card">
+        <div class="sv-section-header">
+            <h2><i class="fas fa-scale-balanced"></i> 三端对比分析</h2>
+        </div>
+        <div id="svCompareContent"></div>
+    </div>
+
+</div>
+{% endblock %}

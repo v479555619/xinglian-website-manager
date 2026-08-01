@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}WHOIS查询 - 星涟网络科技管理系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">WHOIS 域名查询</h1>
+        <p class="page-subtitle">查询域名注册信息、到期时间、注册商等</p>
+    </div>
+</div>
+
+<!-- 搜索框 -->
+<div class="card whois-search-card">
+    <div class="card-body">
+        <div class="whois-search-row">
+            <div class="whois-input-wrap">
+                <i class="fas fa-globe whois-input-icon"></i>
+                <input type="text" class="form-input whois-input" id="whoisDomainInput"
+                       placeholder="输入域名或网址，如 example.com 或 https://www.example.com"
+                       onkeydown="if(event.key==='Enter') queryWhois()">
+            </div>
+            <button class="btn btn-primary whois-search-btn" onclick="queryWhois()">
+                <i class="fas fa-magnifying-glass"></i>
+                <span>查询</span>
+            </button>
+        </div>
+
+        {% if customers %}
+        <div class="whois-quick-row">
+            <span class="whois-quick-label"><i class="fas fa-bolt"></i> 快捷查询：</span>
+            <div class="whois-quick-tags">
+                {% for c in customers %}
+                <button class="whois-quick-tag" onclick="quickQuery('{{ c.website_url }}', '{{ c.name }}')">
+                    {{ c.name }}
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 查询结果区域 -->
+<div id="whoisResultArea">
+    <!-- 初始空状态 -->
+    <div class="card whois-empty-card" id="whoisEmpty">
+        <div class="card-body">
+            <div class="whois-empty-state">
+                <div class="whois-empty-icon">
+                    <i class="fas fa-fingerprint"></i>
+                </div>
+                <p class="whois-empty-title">输入域名开始查询</p>
+                <span class="whois-empty-desc">支持 .com / .net / .org / .cn / .com.cn 等常见域名后缀</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
