@@ -3540,8 +3540,10 @@ def start_scheduler():
 
 # ==================== 启动 ====================
 
+# 确保数据库表已创建(适用于Gunicorn等WSGI服务器)
+init_db()
+
 if __name__ == '__main__':
-    init_db()
     scheduler = start_scheduler()
     print("=" * 60)
     print("  星涟网络科技管理系统已启动")
